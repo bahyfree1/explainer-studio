@@ -12,9 +12,6 @@ concurrency:
   group: render-jobs
   cancel-in-progress: false
 
-env:
-  EXPLAINER_ENGINE: ${{ runner.temp }}/engine
-
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -51,9 +48,11 @@ jobs:
 
       - name: Engine
         run: |
-          git clone --depth 1 https://github.com/doorlessai/explainer-video.git "$EXPLAINER_ENGINE"
-          npm --prefix "$EXPLAINER_ENGINE" install --omit=dev --no-audit --no-fund
-          ls "$EXPLAINER_ENGINE/core/render/render-video.mjs"
+          ENGINE_DIR="$RUNNER_TEMP/engine"
+          git clone --depth 1 https://github.com/doorlessai/explainer-video.git "$ENGINE_DIR"
+          npm --prefix "$ENGINE_DIR" install --omit=dev --no-audit --no-fund
+          echo "EXPLAINER_ENGINE=$ENGINE_DIR" >> "$GITHUB_ENV"
+          ls "$ENGINE_DIR/core/render/render-video.mjs"
           ls -l /usr/bin/google-chrome || echo "no google-chrome"
 
       - name: Render queued jobs
