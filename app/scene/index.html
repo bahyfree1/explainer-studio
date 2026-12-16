@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Explainer</title>
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+  import { ExplainerStage } from "/core/runtime/stage.js";
+  import { TAU, lerp, clamp, Easing, createRng, withAlpha, lerpColor } from "/core/runtime/motion.js";
+
+  const CFG = window.__CFG__;
+  const st = new ExplainerStage({
+    id: "studio-explainer",
+    title: CFG.title,
+    fps: 30,
+    duration: CFG.duration,
+    bg: CFG.bg,
+    chapters: CFG.chapters,
+    captions: [],
+    events: CFG.events,
+  });
+  st.meta.bgm = CFG.bgm;
+  st.meta.narration = CFG.narration;
+  st.meta.lang = CFG.lang;
+
+  const g = st.ctx;
+  const P = st.isPortrait;
+  const W = st.W, H = st.H, S = st.safe, cx = W / 2;
+  const RTL = CFG.rtl;
+  const FONT = CFG.font;
+  const C = CFG.colors;
+  const V = CFG.variant; // light | dark | bright
+  const ease = (t, a, b) => Easing.easeInOutCubic(clamp((t - a) / Math.max(0.001, b - a), 0, 1));
+  const rng = createRng("studio-" + CFG.seed);
+
+  function vgrad(y0, y1, c0, c1) {
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+    return gr;
+  }
+  function radial(x, y, r0, r1, c0, c1) {
+    const gr = g.createRadialGradient(x, y, r0, x, y, r1);
+    gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+    return gr;
+  }
+
+  const blobs = Array.from({ length: 5 }, () => [rng(), rng(), 0.4 + rng() * 0.7, rng() * TAU]);
+
+  function drawBackground(t, beatIdx) {
+    if (V === "dark") {
+      g.fillStyle = vgrad(0, H, C.bg0, C.bg1);
+      g.fillRect(0, 0, W, H);
+      for (const [a, b, s, ph] of blobs) {
+        const x = a * W + Math.sin(t * 0.22 + ph) * 120;
+        const y = b * H + Math.cos(t * 0.18 + ph) * 90;
+        const r = (P ? 460 : 380) * s;
+        g.beginPath();
+        g.arc(x, y, r, 0, TAU);
+        g.fillStyle = radial(x, y, 0, r, withAlpha(C.accent, 0.16), withAlpha(C.accent, 0));
+        g.fill();
+      }
+      g.fillStyle = radial(cx, H * 0.5, H * 0.25, H * 0.85, "rgba(0,0,0,0)", "rgba(0,0,0,0.45)");
+      g.fillRect(0, 0, W, H);
+    } else if (V === "bright") {
+      g.fillStyle = vgrad(0, H, C.bg0, C.bg1);
+      g.fillRect(0, 0, W, H);
+      for (const [a, b, s, ph] of blobs) {
+        const x = a * W + Math.sin(t * 0.3 + ph) * 90;
+        const y = b * H + Math.cos(t * 0.24 + ph) * 70;
+        const r = (P ? 300 : 250) * s;
+        g.beginPath();
+        g.arc(x, y, r, 0, TAU);
+        g.fillStyle = withAlpha(ph > 3 ? C.accent2 : C.accent, 0.13);
+        g.fill();
+      }
+      g.beginPath();
+      g.arc(cx, H * 0.42, P ? 340 : 300, 0, TAU);
+      g.fillStyle = withAlpha("#FFFFFF", 0.5);
+      g.fill();
+    } else {
+      g.fillStyle = vgrad(0, H, C.bg0, C.bg1);
+      g.fillRect(0, 0, W, H);
+      g.strokeStyle = withAlpha(C.ink, 0.06);
+      g.lineWidth = 2;
+      const step = P ? 72 : 64;
+      const off = (t * 6) % step;
+      for (let x = -step; x < W + step; x += step) {
+        g.beginPath(); g.moveTo(x + off, 0); g.lineTo(x + off, H); g.stroke();
+      }
+      for (let y = -step; y < H + step; y += step) {
+        g.beginPath(); g.moveTo(0, y + off * 0.4); g.lineTo(W, y + off * 0.4); g.stroke();
+      }
+      g.beginPath();
+      g.arc(W * 0.82, H * 0.16, P ? 300 : 240, 0, TAU);
+      g.fillStyle = withAlpha(C.accent, 0.10);
+      g.fill();
+    }
+  }
+
+  function measure(text, size, weight) {
+    g.font = `${weight} ${size}px ${FONT}`;
+    return g.measureText(text).width;
+  }
+
+  function layoutWords(words, size, weight, maxW) {
+    const space = measure(" ", size, weight);
+    const lines = [];
+    let cur = [], w = 0;
+    for (const wd of words) {
+      const ww = measure(wd.text, size, weight);
+      if (cur.length && w + space + ww > maxW) {
+        lines.push({ words: cur, width: w });
+        cur = []; w = 0;
+      }
+      cur.push({ ...wd, width: ww });
+      w += (cur.length > 1 ? space : 0) + ww;
+    }
+    if (cur.length) lines.push({ words: cur, width: w });
+    return { lines, space };
+  }
+
+  function drawKaraoke(words, t, opts) {
+    const { size, weight = 800, color, accent, maxW, centerY, lineH, align = "center" } = opts;
+    const { lines, space } = layoutWords(words, size, weight, maxW);
+    const blockH = lines.length * lineH;
+    let y = centerY - blockH / 2 + lineH * 0.5;
+    for (const line of lines) {
+      let x;
+      if (RTL) x = cx + line.width / 2;
+      else x = align === "center" ? cx - line.width / 2 : S.left;
+      for (const wd of line.words) {
+        const spoken = t >= wd.start - 0.05;
+        const active = t >= wd.start - 0.05 && t < wd.end + 0.18;
+        const a = spoken ? 1 : 0.3;
+        const px = RTL ? x - wd.width : x;
+        g.save();
+        g.globalAlpha = a;
+        g.font = `${weight} ${size}px ${FONT}`;
+        g.fillStyle = active ? accent : color;
+        g.textAlign = "left";
+        g.textBaseline = "middle";
+        g.fillText(wd.text, px, y);
+        g.restore();
+        x += RTL ? -(wd.width + space) : wd.width + space;
+      }
+      y += lineH;
+    }
+    return blockH;
+  }
+
+  function drawMotif(kind, t, local, cy, scale) {
+    const r = (P ? 150 : 110) * scale;
+    g.save();
+    g.translate(cx, cy);
+    g.globalAlpha = 0.85;
+    if (kind === 0) {
+      for (let i = 0; i < 3; i++) {
+        const p = ((t * 0.55 + i / 3) % 1);
+        g.beginPath();
+        g.arc(0, 0, r * (0.35 + p * 0.9), 0, TAU);
+        g.strokeStyle = withAlpha(C.accent, 0.55 * (1 - p));
+        g.lineWidth = P ? 9 : 7;
+        g.stroke();
+      }
+      g.beginPath(); g.arc(0, 0, r * 0.26, 0, TAU);
+      g.fillStyle = C.accent; g.fill();
+    } else if (kind === 1) {
+      const n = 5;
+      for (let i = 0; i < n; i++) {
+        const h = r * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + i * 0.7)));
+        g.fillStyle = withAlpha(i % 2 ? C.accent2 : C.accent, 0.85);
+        const bw = r * 0.26;
+        g.beginPath();
+        g.roundRect(-r * 0.75 + i * (r * 0.38), r * 0.6 - h, bw, h, bw / 2);
+        g.fill();
+      }
+      g.strokeStyle = withAlpha(C.ink, 0.25);
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(-r * 0.9, r * 0.6); g.lineTo(r * 0.9, r * 0.6); g.stroke();
+    } else if (kind === 2) {
+      const n = 5;
+      for (let iy = 0; iy < n; iy++) {
+        for (let ix = 0; ix < n; ix++) {
+          const d = Math.hypot(ix - 2, iy - 2) / 2.8;
+          const s = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.9 - d * 3));
+          g.beginPath();
+          g.arc(-r * 0.8 + ix * (r * 0.4), -r * 0.8 + iy * (r * 0.4), (P ? 12 : 9) * s, 0, TAU);
+          g.fillStyle = withAlpha(C.accent, 0.75);
+          g.fill();
+        }
+      }
+    } else if (kind === 3) {
+      for (let i = 0; i < 4; i++) {
+        const p = (t * 0.4 + i * 0.25) % 1;
+        g.strokeStyle = withAlpha(i % 2 ? C.accent2 : C.accent, 0.7 * (1 - Math.abs(p - 0.5) * 1.4));
+        g.lineWidth = P ? 12 : 9;
+        g.beginPath();
+        g.moveTo(-r * 1.1 + p * r * 2.2, r * 0.9);
+        g.lineTo(-r * 0.4 + p * r * 2.2, -r * 0.9);
+        g.stroke();
+      }
+    } else {
+      const a = t * 1.1;
+      g.strokeStyle = withAlpha(C.ink, 0.22);
+      g.lineWidth = 3;
+      g.beginPath(); g.ellipse(0, 0, r * 0.95, r * 0.55, -0.3, 0, TAU); g.stroke();
+      g.beginPath();
+      g.arc(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.55, P ? 16 : 12, 0, TAU);
+      g.fillStyle = C.accent; g.fill();
+      g.beginPath(); g.arc(0, 0, r * 0.3, 0, TAU);
+      g.fillStyle = withAlpha(C.accent2, 0.85); g.fill();
+    }
+    g.restore();
+  }
+
+  function kicker(text, t, a0, y, size) {
+    const a = clamp((t - a0) / 0.4, 0, 1);
+    if (a <= 0) return;
+    g.save();
+    g.globalAlpha = a;
+    g.font = `700 ${size}px ${FONT}`;
+    g.fillStyle = withAlpha(C.ink, 0.55);
+    g.textAlign = RTL ? "right" : "left";
+    g.textBaseline = "middle";
+    g.fillText(text, RTL ? S.right : S.left, y);
+    g.restore();
+  }
+
+  function accentRule(t, a0, y, w) {
+    const p = ease(t, a0, a0 + 0.5);
+    if (p <= 0) return;
+    g.save();
+    g.fillStyle = C.accent;
+    const x0 = RTL ? S.right - w * p : S.left;
+    g.beginPath();
+    g.roundRect(x0, y, w * p, 7, 3.5);
+    g.fill();
+    g.restore();
+  }
+
+  function drawBrand(t) {
+    const size = P ? 24 : 20;
+    g.save();
+    g.font = `700 ${size}px ${FONT}`;
+    g.fillStyle = withAlpha(C.ink, 0.45);
+    g.textAlign = RTL ? "right" : "left";
+    g.textBaseline = "top";
+    g.fillText(CFG.brand, RTL ? S.right : S.left, S.top - (P ? 34 : 26));
+    g.restore();
+    g.beginPath();
+    g.arc(RTL ? S.right : S.left, S.top - (P ? 12 : 8), 0, 0, TAU);
+    g.fillStyle = C.accent;
+    g.fill();
+  }
+
+  function drawProgress(t) {
+    const p = clamp(t / CFG.duration, 0, 1);
+    g.fillStyle = withAlpha(C.ink, 0.10);
+    g.fillRect(0, H - 8, W, 8);
+    g.fillStyle = C.accent;
+    g.fillRect(RTL ? W - W * p : 0, H - 8, W * p, 8);
+  }
+
+  st.start((t) => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const beats = CFG.beats;
+    let bi = beats.findIndex((b) => t >= b.start && t < b.end);
+    if (bi < 0) bi = beats.length - 1;
+    const beat = beats[bi];
+    const local = t - beat.start;
+
+    drawBackground(t, bi);
+
+    if (beat.kind === "title") {
+      drawMotif(0, t, local, P ? 520 : 300, P ? 1.0 : 1.1);
+      accentRule(t, 0.2, P ? 380 : 210, P ? 180 : 150);
+      drawKaraoke(beat.words, t, {
+        size: P ? 94 : 96, weight: 800, color: C.ink, accent: C.accent,
+        maxW: S.w - 40, centerY: P ? 880 : 540, lineH: P ? 118 : 116,
+      });
+    } else if (beat.kind === "line") {
+      const motifY = P ? 520 : 260;
+      drawMotif(1 + (beat.idx % 4), t, local, motifY, P ? 0.95 : 1.05);
+      accentRule(t, beat.start, P ? 760 : 410, P ? 140 : 120);
+      drawKaraoke(beat.words, t, {
+        size: P ? 66 : 72, weight: 700, color: C.ink, accent: C.accent,
+        maxW: S.w - 50, centerY: P ? 1180 : 630, lineH: P ? 88 : 94,
+      });
+      g.save();
+      g.globalAlpha = 0.5;
+      g.font = `600 ${P ? 24 : 20}px ${FONT}`;
+      g.fillStyle = C.ink;
+      g.textAlign = RTL ? "right" : "left";
+      g.textBaseline = "middle";
+      const total = CFG.lineCount;
+      g.fillText(`${String(beat.idx + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`, RTL ? S.right : S.left, P ? 1620 : 940);
+      g.restore();
+    } else {
+      drawMotif(0, t, local, P ? 700 : 400, 0.85);
+      drawKaraoke([{ text: CFG.outro, start: beat.start + 0.15, end: beat.start + 1.2, width: 0 }], t, {
+        size: P ? 76 : 62, weight: 800, color: C.ink, accent: C.accent,
+        maxW: S.w - 60, centerY: P ? 1050 : 620, lineH: P ? 96 : 78,
+      });
+      kicker(CFG.brand, t, beat.start + 0.4, P ? 1180 : 720, P ? 28 : 24);
+    }
+
+    drawBrand(t);
+    drawProgress(t);
+  });
+</script>
+</body>
+</html>
