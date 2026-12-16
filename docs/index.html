@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>استوديو الشرح · Explainer Studio</title>
+<meta name="theme-color" content="#0d2a48">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="dot"></span>
+    <strong data-i18n="brand">ستار كيدز ستوديو</strong>
+  </div>
+  <div class="langs">
+    <button class="lang" data-lang="ar">ع</button>
+    <button class="lang" data-lang="en">EN</button>
+  </div>
+</header>
+
+<main>
+  <h1 data-i18n="h1">اعمل فيديو شرح من كام كلمة</h1>
+  <p class="lead" data-i18n="lead">اختار شكل الفيديو، اكتب الموضوع، واضغط زر واحد. الفيديو بيتعمل على السيرفر وجاهز تتحمله.</p>
+
+  <section class="card">
+    <h2><span class="num">1</span><span data-i18n="s1">اختار الأسلوب</span></h2>
+    <div id="styles" class="grid"></div>
+    <button id="more" class="ghost" data-i18n="more">كل الأساليب (132)</button>
+    <input id="search" class="search hidden" data-i18n-ph="search" placeholder="دوّر على أسلوب…" />
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span><span data-i18n="s2">اكتب الموضوع</span></h2>
+    <label class="lbl" data-i18n="topic">الموضوع</label>
+    <input id="topic" class="input" maxlength="160" data-i18n-ph="topicPh" placeholder="مثال: ليه السما زرقا؟" />
+    <label class="lbl" data-i18n="script">النص (اختياري، جملتين لخمس جمل)</label>
+    <textarea id="script" class="input area" rows="4" maxlength="900" data-i18n-ph="scriptPh" placeholder="اكتب الجمل اللي عايز الفيديو يقولها…"></textarea>
+    <div class="hint"><span id="count">0</span> <span data-i18n="chars">حرف</span></div>
+  </section>
+
+  <section class="card two">
+    <div>
+      <h2><span class="num">3</span><span data-i18n="s3">المقاس</span></h2>
+      <div class="seg" id="aspect">
+        <button data-v="9:16" class="on">9:16</button>
+        <button data-v="16:9">16:9</button>
+      </div>
+    </div>
+    <div>
+      <h2><span class="num">4</span><span data-i18n="s4">لغة التعليق</span></h2>
+      <div class="seg" id="voice">
+        <button data-v="ar" class="on" data-i18n="arabic">عربي</button>
+        <button data-v="en" data-i18n="english">إنجليزي</button>
+      </div>
+    </div>
+  </section>
+
+  <button id="go" class="cta" data-i18n="go">اعمل الفيديو</button>
+
+  <section id="status" class="status hidden">
+    <div class="bar"><div id="fill"></div></div>
+    <p id="stage"></p>
+    <p class="small" id="meta"></p>
+  </section>
+
+  <section id="result" class="result hidden">
+    <video id="player" controls playsinline></video>
+    <div class="row">
+      <a id="dl" class="cta small" download data-i18n="download">تحميل الفيديو</a>
+      <button id="again" class="ghost" data-i18n="again">فيديو جديد</button>
+    </div>
+  </section>
+
+  <p class="foot" data-i18n="foot">مجاني بالكامل · من غير حساب · الفيديو بيتعمل بمحرك explainer-video مفتوح المصدر</p>
+</main>
+<footer class="foot" style="max-width:720px;margin:0 auto;padding:0 14px"><span data-i18n="queueNote">الفيديو بيتعمل على GitHub Actions. الطلب ممكن يستنى من ٢ لـ ٧ دقايق.</span></footer>
+<script src="app.js"></script>
+</body>
+</html>
