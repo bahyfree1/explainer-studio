@@ -55,6 +55,23 @@ jobs:
           ls "$ENGINE_DIR/core/render/render-video.mjs"
           ls -l /usr/bin/google-chrome || echo "no google-chrome"
 
+      - name: TTS diagnostics
+        continue-on-error: true
+        run: |
+          {
+            echo "### TTS diagnostics"
+            echo '```'
+            python3 --version
+            which python3 ffmpeg ffprobe || true
+            python3 -c "import edge_tts; print('edge_tts', edge_tts.__version__)" 2>&1 | tail -5
+            python3 -c "import numpy, scipy; print('numpy scipy ok')" 2>&1 | tail -3
+            echo '--- run tts_align'
+            python3 "$EXPLAINER_ENGINE/core/audio/tts_align.py" --text "why do cats purr" --voice en-US-AriaNeural --out-wav "$RUNNER_TEMP/t.wav" --out-json "$RUNNER_TEMP/t.json" 2>&1 | tail -30
+            echo '--- artifacts'
+            ls -l "$RUNNER_TEMP/t.wav" "$RUNNER_TEMP/t.json" 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Render queued jobs
         env:
           CHROME_PATH: /usr/bin/google-chrome
