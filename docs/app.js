@@ -51,7 +51,7 @@ function applyLang() {
   });
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = T[state.lang][el.dataset.i18nPh] || ""; });
   document.querySelectorAll(".lang").forEach((b) => b.classList.toggle("on", b.dataset.lang === state.lang));
-  renderStyles();
+  try { renderStyles(); } catch (e) {}
 }
 
 async function loadStyles() {
@@ -63,7 +63,7 @@ async function loadStyles() {
 }
 
 function renderStyles() {
-  const list = state.expanded ? (state.filter ? state.styles.filter((s) => (s.titleEn + " " + s.id).toLowerCase().includes(state.filter)) : state.styles) : state.featured;
+  const list = (state.expanded ? (state.filter ? state.styles.filter((s) => (s.titleEn + " " + s.id).toLowerCase().includes(state.filter)) : state.styles) : state.featured) || [];
   const box = $("#styles");
   box.innerHTML = "";
   list.forEach((s) => {
@@ -165,5 +165,5 @@ $("#again").onclick = () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-applyLang();
 loadStyles().catch(() => {});
+applyLang();
