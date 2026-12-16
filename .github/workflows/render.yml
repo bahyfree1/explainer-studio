@@ -23,19 +23,34 @@ jobs:
         with:
           node-version: 20
 
+      - name: Prior outputs
+        run: |
+          git fetch origin outputs --depth=1 || true
+          git checkout origin/outputs -- out 2>/dev/null || true
+          echo "existing outputs:"; ls out 2>/dev/null | head -20 || echo none
+
       - name: Fonts
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-core fonts-noto-arabic fonts-dejavu-core fonts-liberation
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-liberation fonts-noto-core || true
+          mkdir -p "$HOME/.local/share/fonts"
+          curl -sL -o "$HOME/.local/share/fonts/NotoSansArabic.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"
+          curl -sL -o "$HOME/.local/share/fonts/NotoSans.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+          curl -sL -o "$HOME/.local/share/fonts/Inter.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+          fc-cache -f >/dev/null
+          fc-list | grep -ciE 'noto sans arabic|inter' || true
 
-      - name: Neural TTS
+      - name: Python audio deps
         run: |
-          python3 -m pip install --quiet --break-system-packages edge-tts || python3 -m pip install --quiet edge-tts
+          python3 -m pip install --quiet --break-system-packages edge-tts numpy scipy || python3 -m pip install --quiet edge-tts numpy scipy
+          python3 -c "import numpy, scipy, edge_tts; print('audio deps ok')"
+          ffmpeg -version | head -1
 
       - name: Engine
         run: |
           git clone --depth 1 https://github.com/doorlessai/explainer-video.git /engine
           npm --prefix /engine install --omit=dev --no-audit --no-fund
+          ls /engine/core/render/render-video.mjs
 
       - name: Render queued jobs
         env:
