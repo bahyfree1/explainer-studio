@@ -1,0 +1,57 @@
+name: render-jobs
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-jobs
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-noto-arabic fonts-dejavu-core fonts-liberation
+
+      - name: Neural TTS
+        run: |
+          python3 -m pip install --quiet --break-system-packages edge-tts || python3 -m pip install --quiet edge-tts
+
+      - name: Engine
+        run: |
+          git clone --depth 1 https://github.com/doorlessai/explainer-video.git /engine
+          npm --prefix /engine install --omit=dev --no-audit --no-fund
+
+      - name: Render queued jobs
+        env:
+          EXPLAINER_ENGINE: /engine
+          CHROME_PATH: /usr/bin/google-chrome
+          QUEUE_TOPIC: starkids-studio-jobs-v1
+          MAX_JOBS: "3"
+        run: node tools/render-jobs.mjs
+
+      - name: Publish outputs
+        run: |
+          git config user.name "explainer-studio-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -z "$(ls -A out 2>/dev/null)" ]; then echo "nothing to publish"; exit 0; fi
+          git fetch origin outputs --depth=1 || true
+          git checkout -B outputs
+          git add -f out
+          git commit -m "render outputs $(date -u +%Y-%m-%dT%H:%MZ)" || echo "no changes"
+          git push -f origin outputs
