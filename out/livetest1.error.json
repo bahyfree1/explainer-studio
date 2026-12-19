@@ -1,0 +1,1 @@
+{"id":"livetest1","error":"Command failed: python3 /home/runner/work/_temp/engine/core/audio/tts_align.py --text Why do cats purr? --voice en-US-AriaNeural --out-wav /home/runner/work/explainer-studio/explainer-studio/out/livetest1/project/voice.wav --out-json /home/runner/work/explainer-studio/explainer-studio/out/livetest1/"}
